@@ -1,0 +1,121 @@
+import pygame
+import random
+pygame.init()
+screen =pygame.display.set_mode((400,400))
+pygame.display.set_caption("Tic-tac-toe")
+board = [[0,0,0],[0,0,0],[0,0,0]]
+turn = 0
+pygame.draw.line(screen, (255,255,255), (133,0), (133,400), 5)
+pygame.draw.line(screen, (255,255,255), (266,0), (266,400), 5)
+pygame.draw.line(screen, (255,255,255), (0,133), (400,133), 5)
+pygame.draw.line(screen, (255,255,255), (0,266), (400,266), 5)
+pygame.display.flip()
+
+
+def check_win(board=board):
+    a = 0
+    b = 0
+    c = 0
+    d = 0
+    e = 0
+    f = 0
+    g = 0
+    h = 0
+    for i in range(3):
+        a += board[i][0]
+        b += board[i][1]
+        c += board[i][2]
+        d += board[0][i]
+        e += board[1][i]   
+        f += board[2][i]
+        g += board[i][i]
+        h += board[i][2-i]    
+    if a == 3 or b == 3 or c == 3 or d == 3 or e == 3 or f == 3 or g == 3 or h == 3:
+        return 1
+    elif a == -3 or b == -3 or c == -3 or d == -3 or e == -3 or f == -3 or g == -3 or h == -3:
+        return -1
+    else:
+        return 0
+
+def get_valid_moves(board=board):
+    valid_moves = []
+    for i in range(3):
+        for j in range(3):
+            if board[i][j] == 0:
+                valid_moves.append((i,j))
+    return valid_moves
+
+def simulate_move(board, move, player):
+    new_board = [row[:] for row in board]
+    new_board[move[0]][move[1]] = player
+    return new_board
+
+def minimax(board, player):
+    winner = check_win(board)
+    if winner != 0:
+        return winner, None
+    if not get_valid_moves(board):
+        return 0, None
+    best_move = None
+    if player == 1:
+        max_eval = -float('inf')
+        for move in get_valid_moves(board):
+            new_board = simulate_move(board, move, player)
+            eval, _ = minimax(new_board, -player)
+            if eval > max_eval:
+                max_eval = eval
+                best_move = move
+        return max_eval, best_move
+    else:
+        min_eval = float('inf')
+        for move in get_valid_moves(board):
+            new_board = simulate_move(board, move, player)
+            eval, _ = minimax(new_board, -player)
+            if eval < min_eval:
+                min_eval = eval
+                best_move = move
+        return min_eval, best_move
+
+
+running = True
+turn = random.choice([0, 1])
+while running == True:
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+        elif event.type == pygame.MOUSEBUTTONDOWN:
+            if turn % 2 == 1:
+                x,y = pygame.mouse.get_pos()    
+                if board[y//133][x//133] == 0:
+                    turn += 1
+                    #if turn % 2 == 0:                    
+                    #    board[y//133][x//133] = -1
+                    #    pygame.draw.circle(screen, (0,255,0), (x//133*133+66,y//133*133+66), 46, 5)
+                    board[y//133][x//133] = 1
+                    pygame.draw.line(screen, (255,0,0), (x//133*133+20,y//133*133+20), (x//133*133+113,y//133*133+113), 5)
+                    pygame.draw.line(screen, (255,0,0), (x//133*133+20,y//133*133+113), (x//133*133+113,y//133*133+20), 5)
+    if check_win() == 1:
+        print("X wins!")
+        break
+    elif check_win() == -1:
+        print("O wins!")
+        break
+    elif not get_valid_moves():
+        print("It's a tie!")
+        break
+    if turn % 2 == 0:
+        _, best_move = minimax(board, -1)
+        board[best_move[0]][best_move[1]] = -1
+        pygame.draw.circle(screen, (0,255,0), (best_move[1]*133+66,best_move[0]*133+66), 46, 5)
+        turn += 1
+    pygame.display.flip()
+    if check_win() == 1:
+        print("X wins!")
+        break
+    elif check_win() == -1:
+        print("O wins!")
+        break
+    elif not get_valid_moves():
+        print("It's a tie!")
+        break
+
