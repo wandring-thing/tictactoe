@@ -100,7 +100,7 @@ def minimax(board1, player):
     global training
     global training_data
     global training_boards_completed
-    print(moves_to_simulate)
+    print(moves_simulated)
     if training == True:
         moves_simulated+=1
     if moves_simulated == moves_to_simulate and training == True:
@@ -126,6 +126,8 @@ def minimax(board1, player):
                     possibilities.append(move)
                 if training:
                     training_data[training_boards_completed] = new_board
+                    #print(new_board)
+            print(new_board)        
         if len(possibilities)>0:
             best_move = random.choice(possibilities)   
         return max_eval, best_move
@@ -153,8 +155,10 @@ for i in range(board_num):
     training_boards_completed = i
     moves_simulated = 0
     moves_to_simulate = random.randint(1,9)
+    print(moves_to_simulate)
     minimax(training_data[i], random.choice((1,-1)))
     moves_to_simulate = 0
+    print("Made board "+str(i+1))
 print(training_data)    
 
 
