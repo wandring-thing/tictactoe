@@ -15,6 +15,8 @@ pygame.draw.line(screen, (255,255,255), (0,266), (400,266), 5)
 pygame.display.flip()
 
 training = False
+analyzing = False
+boards_analyzed = 0
 board_num = 10
 training_data = []
 moves_to_simulate = 0
@@ -24,6 +26,14 @@ for i in range(board_num):
         training_data[i].append([])
         for k in range(3):
             training_data[i][j].append(0)
+training_answers = []
+for i in range(board_num):
+    training_answers.append([])
+    for j in range(3):
+        training_answers[i].append([])
+        for k in range(3):
+            training_answers[i][j].append(0)
+training_data_players = []            
 moves_simulated = 0
 training_boards_completed = 0
 
@@ -94,72 +104,80 @@ def simulate_move(board, move, player):
     new_board[move[0]][move[1]] = player
     return new_board
 
-def minimax(board1, player):
-    global moves_simulated
-    global moves_to_simulate
-    global training
-    global training_data
-    global training_boards_completed
-    print(moves_simulated)
-    if training == True:
-        moves_simulated+=1
-    if moves_simulated == moves_to_simulate and training == True:
-        return "done", None
+def minimax(board1, player, counter=0, is_root=True):
+    print(board)
+    print(board1)
+    print(player)
+    print(counter)
     winner = check_win(board1)
-    if winner != 0:
-        return winner, None
-    if not get_valid_moves(board1):
-        return 0, None
-    best_move = None
-    if player == 1:
-        max_eval = -float('inf')
-        possibilities = []
-        for move in get_valid_moves(board1):
-            new_board = simulate_move(board1, move, player)
-            eval, _ = minimax(new_board, -player)
-            if eval == "done":
-                return "done", None
-            elif eval >= max_eval:
-                max_eval = eval
-                best_move = move
-                if eval == max_eval:
-                    possibilities.append(move)
-                if training:
-                    training_data[training_boards_completed] = new_board
-                    #print(new_board)
-            print(new_board)        
-        if len(possibilities)>0:
-            best_move = random.choice(possibilities)   
-        return max_eval, best_move
-    else:
-        min_eval = float('inf')
-        possibilities = []
-        for move in get_valid_moves(board1):
-            new_board = simulate_move(board1, move, player)
-            eval, _ = minimax(new_board, -player)
-            if eval == "done":
-                return "done", None
-            elif eval < min_eval:
-                min_eval = eval
-                best_move = move
-                if eval == min_eval:
-                    possibilities.append(move)
-                if training:
-                    training_data[training_boards_completed] = new_board
-        if len(possibilities)>0:
-            best_move = random.choice(possibilities)            
-        return min_eval, best_move
+    if winner == -player: #if the last players move led to them winning
+        print("^A scenario where minimax (-1) wins")
+        return -1, None, counter #that's good for the last player
+    elif winner == player: #if the next player won
+        print("^A scenario where player (1) wins")
+        return 1, None, counter #that's bad for the last player
+    if len(get_valid_moves(board1)) == 0: #if it's a tie
+        print("A tie")
+        return 0, None, counter #meh
 
-training = True
-for i in range(board_num):
-    training_boards_completed = i
-    moves_simulated = 0
-    moves_to_simulate = random.randint(1,9)
-    print(moves_to_simulate)
-    minimax(training_data[i], random.choice((1,-1)))
-    moves_to_simulate = 0
-    print("Made board "+str(i+1))
-print(training_data)    
+    best_move = None
+    current_best = -float('inf')#condensing the min/max thing into one line
+    possibilities = []
+    valid_moves = get_valid_moves(board1)
+    for move in valid_moves:
+        new_board = simulate_move(board1, move, player)
+        eval, _, u = minimax(new_board, -player, counter+1, False)
+        print("move:"+str(move)+", eval:"+str(eval))
+        #eval = -eval
+        if is_root == True:
+            counter = 0
+        if eval == current_best:
+            possibilities.append([move,u])
+        if eval > current_best:
+            current_best = eval
+            possibilities = [[move,u]]
+    current_fastest = [0, float('inf')]
+    print(possibilities)
+    for possibility in possibilities:
+        print(possibility[1])
+        if possibility[1] < current_fastest[1]:
+            current_fastest = possibility        
+    best_move = current_fastest[0]
+    return current_best, best_move, counter
+
+def create_data():
+    training = True
+    for i in range(board_num):
+        training_boards_completed = i
+        moves_simulated = 0
+        moves_to_simulate = random.randint(1,9)
+        print(moves_to_simulate)
+        minimax(training_data[i], random.choice((1,-1)))
+        moves_to_simulate = 0
+        print("Made board "+str(i+1))
+    training = False
+    print(training_data)
+
+    analyzing = True
+    for sample in training_data:
+        o_number = 0
+        x_number = 0
+        for row in sample:
+            x_number += row.count(1)
+            o_number += row.count(-1)
+        if o_number > x_number:
+            sample_player = 1
+        elif o_number < x_number:
+            sample_player = -1
+        else:
+            sample_player = random.choice((-1,1))
+        training_data_players.append(sample_player)        
+        minimax(sample, sample_player, sample_player, True)
+        boards_analyzed += 1
+    for i in range(board_num):    
+        print(training_data_players[i])
+        print(training_data[i])
+        print(training_answers[i])    
 
 
 def player_vs_minimax():
@@ -190,7 +208,7 @@ def player_vs_minimax():
             print("It's a tie!")
             break
         if turn % 2 == 0:
-            _, best_move = minimax(board, -1)
+            _, best_move, u = minimax(board, -1)
             board[best_move[0]][best_move[1]] = -1
             pygame.draw.circle(screen, (0,255,0), (best_move[1]*133+66,best_move[0]*133+66), 46, 5)
             turn += 1
@@ -204,6 +222,8 @@ def player_vs_minimax():
         elif not get_valid_moves():
             print("It's a tie!")
             break
+
+player_vs_minimax()
 
 data = {
     "w1": w1,
