@@ -1,3 +1,4 @@
+import os
 import pygame
 import random
 import json
@@ -48,13 +49,81 @@ training_boards_completed = 0
 #for i in range(9):
 #    b2.append(random.uniform(-0.5,0.5))
 
-with open("model.json", "r") as f:
+model_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "model.json")
+with open(model_path, "r") as f:
     data = json.load(f)
 
-w1 = data["w1"]
-b1 = data["b1"]
-w2 = data["w2"]
-b2 = data["b2"]
+w1 = [[float(x) for x in row] for row in data["w1"]]
+b1 = [float(x) for x in data["b1"]]
+w2 = [[float(x) for x in row] for row in data["w2"]]
+b2 = [float(x) for x in data["b2"]]
+
+def relu(x):
+    """ReLU activation function."""
+    return max(0.0, float(x))
+
+
+def nn_forward(board_state):
+    """Run a forward pass through the neural network.
+
+    Architecture: 9 inputs -> 15 hidden (ReLU) -> 9 outputs.
+
+    Args:
+        board_state: flat list of 9 board values (ints or floats).
+
+    Returns:
+        List of 9 float output scores, one per board position.
+    """
+    inputs = [float(v) for v in board_state]
+
+    # Hidden layer: h = relu(w1 @ inputs + b1)
+    hidden = []
+    for i in range(len(b1)):
+        val = b1[i]
+        for j in range(len(inputs)):
+            val += w1[i][j] * inputs[j]
+        hidden.append(relu(val))
+
+    # Output layer: out = w2 @ hidden + b2
+    output = []
+    for i in range(len(b2)):
+        val = b2[i]
+        for j in range(len(hidden)):
+            val += w2[i][j] * hidden[j]
+        output.append(val)
+
+    return output
+
+
+def nn_select_move(board):
+    """Use the neural network to select the best valid move.
+
+    Flattens the board, runs a forward pass, and picks the valid
+    position with the highest output score.
+
+    Args:
+        board: 3x3 list-of-lists board.
+
+    Returns:
+        (row, col) tuple for the chosen move, or None if no valid move.
+    """
+    board_flat = [float(board[i][j]) for i in range(3) for j in range(3)]
+    scores = nn_forward(board_flat)
+
+    valid_moves = get_valid_moves(board)
+    if not valid_moves:
+        return None
+
+    best_move = None
+    best_score = -float('inf')
+    for move in valid_moves:
+        idx = move[0] * 3 + move[1]
+        if scores[idx] > best_score:
+            best_score = scores[idx]
+            best_move = move
+
+    return best_move
+
 
 def check_win(board=board):
     a = 0
@@ -162,24 +231,22 @@ for i in range(board_num):
 print(training_data)    
 
 
-def player_vs_minimax():
+def player_vs_nn():
+    """Play a game of tic-tac-toe: human (X) vs neural network (O)."""
     running = True
     turn = random.choice([0, 1])
-    while running == True:
+    while running:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
             elif event.type == pygame.MOUSEBUTTONDOWN:
                 if turn % 2 == 1:
-                    x,y = pygame.mouse.get_pos()    
-                    if board[y//133][x//133] == 0:
+                    x, y = pygame.mouse.get_pos()
+                    if board[y // 133][x // 133] == 0:
                         turn += 1
-                        #if turn % 2 == 0:                    
-                        #    board[y//133][x//133] = -1
-                        #    pygame.draw.circle(screen, (0,255,0), (x//133*133+66,y//133*133+66), 46, 5)
-                        board[y//133][x//133] = 1
-                        pygame.draw.line(screen, (255,0,0), (x//133*133+20,y//133*133+20), (x//133*133+113,y//133*133+113), 5)
-                        pygame.draw.line(screen, (255,0,0), (x//133*133+20,y//133*133+113), (x//133*133+113,y//133*133+20), 5)
+                        board[y // 133][x // 133] = 1
+                        pygame.draw.line(screen, (255, 0, 0), (x // 133 * 133 + 20, y // 133 * 133 + 20), (x // 133 * 133 + 113, y // 133 * 133 + 113), 5)
+                        pygame.draw.line(screen, (255, 0, 0), (x // 133 * 133 + 20, y // 133 * 133 + 113), (x // 133 * 133 + 113, y // 133 * 133 + 20), 5)
         if check_win() == 1:
             print("X wins!")
             break
@@ -190,9 +257,11 @@ def player_vs_minimax():
             print("It's a tie!")
             break
         if turn % 2 == 0:
-            _, best_move = minimax(board, -1)
+            best_move = nn_select_move(board)
+            if best_move is None:
+                break
             board[best_move[0]][best_move[1]] = -1
-            pygame.draw.circle(screen, (0,255,0), (best_move[1]*133+66,best_move[0]*133+66), 46, 5)
+            pygame.draw.circle(screen, (0, 255, 0), (best_move[1] * 133 + 66, best_move[0] * 133 + 66), 46, 5)
             turn += 1
         pygame.display.flip()
         if check_win() == 1:
@@ -212,5 +281,5 @@ data = {
     "b2": b2
 }
 
-with open("model.json", "w") as f:
+with open(model_path, "w") as f:
     json.dump(data, f)
